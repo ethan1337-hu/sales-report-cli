@@ -1,0 +1,6 @@
+order_id,date,category,quantity,unit_price
+DEMO-001,2026-11-15,Books,3,750.00
+DEMO-002,2026-11-20,Office,5,120.50
+DEMO-003,2026-12-01,Books,2,640.00
+DEMO-004,2026-12-07,Office,4,185.25
+DEMO-005,2026-12-12,Accessories,1,2100.00

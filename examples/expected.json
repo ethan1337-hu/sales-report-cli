@@ -1,0 +1,28 @@
+{
+  "totals": {
+    "orders": 5,
+    "units": 15,
+    "revenue": "6973.50"
+  },
+  "categories": {
+    "Accessories": {
+      "orders": 1,
+      "units": 1,
+      "revenue": "2100.00"
+    },
+    "Books": {
+      "orders": 2,
+      "units": 5,
+      "revenue": "3530.00"
+    },
+    "Office": {
+      "orders": 2,
+      "units": 9,
+      "revenue": "1343.50"
+    }
+  },
+  "monthly_revenue": {
+    "2026-11": "2852.50",
+    "2026-12": "4121.00"
+  }
+}
