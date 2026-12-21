@@ -1,4 +1,6 @@
 import contextlib
+import csv
+import json
 import io
 from pathlib import Path
 import tempfile
@@ -60,6 +62,55 @@ class ReportTests(unittest.TestCase):
         before = p.read_bytes()
         summarize(p)
         self.assertEqual(p.read_bytes(), before)
+
+    def export(self, target):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main([str(self.path), "--monthly-csv", str(target)])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_monthly_export_excel_and_json(self):
+        self.write(HEADER + "B,2026-02-02,Office,2,1.25\nA,2026-01-15,Books,3,0.10\nC,2026-02-12,Books,1,1.00\n")
+        target = self.path.with_name("monthly.csv")
+        code, stdout, stderr = self.export(target)
+        self.assertEqual((code, stderr), (0, ""))
+        self.assertEqual(json.loads(stdout), summarize(self.path))
+        self.assertTrue(target.read_bytes().startswith(b"\xef\xbb\xbf"))
+        with target.open(encoding="utf-8-sig", newline="") as f:
+            self.assertEqual(list(csv.reader(f, delimiter=";")), [
+                ["Год", "Месяц", "Выручка"], ["2026", "1", "0,30"], ["2026", "2", "3,50"]])
+
+    def test_export_never_overwrites_input_or_other_file(self):
+        self.write(HEADER)
+        target = self.path.with_name("existing.csv")
+        target.write_bytes(b"untouched")
+        for existing in [self.path, target]:
+            before = existing.read_bytes()
+            code, stdout, stderr = self.export(existing)
+            self.assertEqual((code, stdout), (2, ""))
+            self.assertTrue(stderr)
+            self.assertEqual(existing.read_bytes(), before)
+
+    def test_no_export_for_invalid_data(self):
+        self.write(HEADER + "A,2026-01-01,X,1,2.50\nB,invalid,X,1,1\n")
+        target = self.path.with_name("monthly.csv")
+        self.assertEqual(self.export(target)[0], 2)
+        self.assertFalse(target.exists())
+
+    def test_negative_price_is_not_silently_exported(self):
+        self.write(HEADER + "A,2026-02-01,X,1,-1.25\n")
+        target = self.path.with_name("monthly.csv")
+        self.assertEqual(self.export(target)[0], 2)
+        self.assertFalse(target.exists())
+
+    def test_empty_export_header_only_and_reject_wrong_extension(self):
+        self.write(HEADER)
+        wrong = self.path.with_name("report.xlsx")
+        self.assertEqual(self.export(wrong)[0], 2)
+        self.assertFalse(wrong.exists())
+        target = self.path.with_name("empty.csv")
+        self.assertEqual(self.export(target)[0], 0)
+        self.assertEqual(target.read_text(encoding="utf-8-sig").splitlines(), ["Год;Месяц;Выручка"])
 
     def test_cli_invalid_input_has_no_report(self):
         p = self.write(HEADER + "A,2026-01-01,X,0,1\n")
