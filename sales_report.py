@@ -78,13 +78,29 @@ def summarize(path: Path) -> dict:
     }
 
 
+def write_monthly_csv(path: Path, monthly: dict[str, str]) -> None:
+    """Write numeric-only monthly values for Russian-locale Excel; never overwrite."""
+    if path.suffix.lower() != ".csv":
+        raise DataError("Monthly export needs a new .csv file")
+    with path.open("x", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream, delimiter=";")
+        writer.writerow(("Год", "Месяц", "Выручка"))
+        for key, amount in sorted(monthly.items()):
+            year, month = key.split("-")
+            writer.writerow((int(year), int(month), amount.replace(".", ",")))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate a sales report from a UTF-8 CSV")
     parser.add_argument("source", type=Path)
+    parser.add_argument("--monthly-csv", type=Path, metavar="NEW.csv",
+                        help="also save monthly revenue for Russian-locale Excel; must not exist")
     args = parser.parse_args(argv)
     try:
-        # No writes to the original input; results are emitted only after full validation.
+        # Validate all rows before creating the optional export.
         report = summarize(args.source)
+        if args.monthly_csv is not None:
+            write_monthly_csv(args.monthly_csv, report["monthly_revenue"])
     except (OSError, UnicodeError, csv.Error, DataError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
